@@ -8,7 +8,7 @@
 
 - **100% Silent Visual-First Output:** Connects to `gemini-live-1` (`v1alpha` `BidiGenerateContent`) with `response_modalities=["AUDIO"]`, discards incoming PCM audio locally, and communicates exclusively via crisp, click-through floating text cards (`show_message`), highlights, and arrows (`output_audio_transcription` shown as a subtle backup caption).
 - **Hinglish & English Voice + Live Toggle:** Understands mixed Hinglish (*"OMNIS YouTube kholo"*, *"awaz kam karo"*, *"thoda niche scroll karo"*) and English automatically. Switch reply language on the fly between **EN** (English) and **HI** (Romanized Hinglish).
-- **Wake-Word Gate + 5s Follow-Up Window:** Ignores background speech until you say **"OMNIS"**, then stays awake for **5 seconds** after each completed task so you can chain follow-up commands without repeating the wake word.
+- **Wake-Word Gate + 10s Follow-Up Window:** Ignores background speech until you say **"OMNIS"**, then stays awake for **10 seconds** after each completed task so you can chain follow-up commands without repeating the wake word.
 - **Custom 60 FPS OMNIS Cursor:** Glides smoothly with cubic ease-out and click ripples on a transparent click-through overlay, posting clicks/drags directly to the target window without moving your inbuilt Windows cursor.
 - **2-Stage Precision Visual Grounding:** Uses `gemini-3.5-flash-lite` (`thinking_level="MINIMAL"`) alongside an in-memory `0–1000` coordinate grid to pinpoint exact UI element centers before clicking.
 - **Smart Fast-Path Tools:**
