@@ -8,6 +8,8 @@ from typing import Any
 
 from google.genai import types
 
+from omnis import file_ops
+from omnis.browser import BrowserController
 from omnis.executor import ActionExecutor
 from omnis.grounding import VisualGrounder
 from omnis.latency import LatencyTracker
@@ -313,6 +315,169 @@ def get_live_tools() -> list[types.Tool]:
                 required=["action"],
             ),
         ),
+        # --- Phase 2: Multi-Tab Browser & Messaging ---
+        types.FunctionDeclaration(
+            name="list_browser_tabs",
+            description="List open browser tabs (or open browser windows).",
+            parameters=types.Schema(type=types.Type.OBJECT, properties={}),
+        ),
+        types.FunctionDeclaration(
+            name="switch_browser_tab",
+            description="Switch to an open browser tab matching `query` (e.g. 'WhatsApp', 'YouTube', 'Gmail').",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"query": types.Schema(type=types.Type.STRING)},
+                required=["query"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="close_browser_tab",
+            description="Close the currently active browser tab.",
+            parameters=types.Schema(type=types.Type.OBJECT, properties={}),
+        ),
+        types.FunctionDeclaration(
+            name="web_search",
+            description="Open a new browser tab and search Google for `query`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"query": types.Schema(type=types.Type.STRING)},
+                required=["query"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="whatsapp_draft_message",
+            description=(
+                "Open WhatsApp Web, find `contact`, and type `message` WITHOUT sending. "
+                "Always pause and ask the user for confirmation via show_message before calling whatsapp_send_confirmed."
+            ),
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "contact": types.Schema(type=types.Type.STRING),
+                    "message": types.Schema(type=types.Type.STRING),
+                },
+                required=["contact", "message"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="whatsapp_send_confirmed",
+            description="Send the drafted WhatsApp message ONLY after explicit user confirmation (`confirm=True`).",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"confirm": types.Schema(type=types.Type.BOOLEAN)},
+                required=["confirm"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="draft_email",
+            description="Open a pre-filled email draft (to, subject, body) without sending.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "to": types.Schema(type=types.Type.STRING),
+                    "subject": types.Schema(type=types.Type.STRING),
+                    "body": types.Schema(type=types.Type.STRING),
+                },
+                required=["to", "subject", "body"],
+            ),
+        ),
+        # --- Phase 2: Direct OS File Mastery ---
+        types.FunctionDeclaration(
+            name="list_dir",
+            description="List files and folders inside a directory path.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"path": types.Schema(type=types.Type.STRING)},
+                required=["path"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="create_folder",
+            description="Create a new folder at `path`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"path": types.Schema(type=types.Type.STRING)},
+                required=["path"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="copy_item",
+            description="Copy a file or folder from `src` to `dst`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "src": types.Schema(type=types.Type.STRING),
+                    "dst": types.Schema(type=types.Type.STRING),
+                },
+                required=["src", "dst"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="move_item",
+            description="Move a file or folder from `src` to `dst`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "src": types.Schema(type=types.Type.STRING),
+                    "dst": types.Schema(type=types.Type.STRING),
+                },
+                required=["src", "dst"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="rename_item",
+            description="Rename a file or folder at `path` to `new_name`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "path": types.Schema(type=types.Type.STRING),
+                    "new_name": types.Schema(type=types.Type.STRING),
+                },
+                required=["path", "new_name"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="search_files",
+            description="Search for files or folders matching `query` (optional `root` directory).",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "query": types.Schema(type=types.Type.STRING),
+                    "root": types.Schema(type=types.Type.STRING),
+                },
+                required=["query"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="organize_folder",
+            description="Batch-organize loose files in `path` into subfolders (Images, Documents, Videos, etc.).",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"path": types.Schema(type=types.Type.STRING)},
+                required=["path"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="open_file",
+            description="Open a file visually in its default application.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"path": types.Schema(type=types.Type.STRING)},
+                required=["path"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="delete_item",
+            description="Delete a file or folder ONLY after explicit user confirmation (`confirm=True`).",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "path": types.Schema(type=types.Type.STRING),
+                    "confirm": types.Schema(type=types.Type.BOOLEAN),
+                },
+                required=["path", "confirm"],
+            ),
+        ),
     ]
     return [types.Tool(function_declarations=decls)]
 
@@ -326,11 +491,13 @@ class ToolDispatcher:
         overlay_bridge: OverlayBridge,
         latency: LatencyTracker,
         grounder: VisualGrounder | None = None,
+        browser: BrowserController | None = None,
     ) -> None:
         self.executor = executor
         self.overlay_bridge = overlay_bridge
         self.latency = latency
         self.grounder = grounder
+        self.browser = browser or BrowserController(executor)
 
     async def _resolve_coords(self, args: dict[str, Any]) -> tuple[float, float]:
         x = float(args["x"])
@@ -480,6 +647,58 @@ class ToolDispatcher:
                     args.get("size"),
                 )
                 return {"ok": True, "action": str(args["action"])}
+
+            # Phase 2: Browser & Messaging
+            if name == "list_browser_tabs":
+                return await asyncio.to_thread(self.browser.list_browser_tabs)
+            if name == "switch_browser_tab":
+                return await asyncio.to_thread(self.browser.switch_browser_tab, str(args["query"]))
+            if name == "close_browser_tab":
+                return await asyncio.to_thread(self.browser.close_browser_tab)
+            if name == "web_search":
+                return await asyncio.to_thread(self.browser.web_search, str(args["query"]))
+            if name == "whatsapp_draft_message":
+                return await asyncio.to_thread(
+                    self.browser.whatsapp_draft_message,
+                    str(args["contact"]),
+                    str(args["message"]),
+                )
+            if name == "whatsapp_send_confirmed":
+                return await asyncio.to_thread(
+                    self.browser.whatsapp_send_confirmed,
+                    bool(args.get("confirm", False)),
+                )
+            if name == "draft_email":
+                return await asyncio.to_thread(
+                    self.browser.draft_email,
+                    str(args["to"]),
+                    str(args["subject"]),
+                    str(args["body"]),
+                )
+
+            # Phase 2: File Mastery
+            if name == "list_dir":
+                return await asyncio.to_thread(file_ops.list_dir, str(args["path"]))
+            if name == "create_folder":
+                return await asyncio.to_thread(file_ops.create_folder, str(args["path"]))
+            if name == "copy_item":
+                return await asyncio.to_thread(file_ops.copy_item, str(args["src"]), str(args["dst"]))
+            if name == "move_item":
+                return await asyncio.to_thread(file_ops.move_item, str(args["src"]), str(args["dst"]))
+            if name == "rename_item":
+                return await asyncio.to_thread(file_ops.rename_item, str(args["path"]), str(args["new_name"]))
+            if name == "search_files":
+                return await asyncio.to_thread(file_ops.search_files, str(args["query"]), args.get("root"))
+            if name == "organize_folder":
+                return await asyncio.to_thread(file_ops.organize_folder, str(args["path"]))
+            if name == "open_file":
+                return await asyncio.to_thread(file_ops.open_file, str(args["path"]))
+            if name == "delete_item":
+                return await asyncio.to_thread(
+                    file_ops.delete_item,
+                    str(args["path"]),
+                    bool(args.get("confirm", False)),
+                )
 
             return {"ok": False, "error": f"Unknown tool: {name}"}
         except Exception as exc:

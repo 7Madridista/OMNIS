@@ -336,6 +336,18 @@ class OmnisLiveClient:
                     "window_control",
                     "focus_window",
                     "adjust_volume",
+                    "close_browser_tab",
+                    "web_search",
+                    "whatsapp_draft_message",
+                    "whatsapp_send_confirmed",
+                    "draft_email",
+                    "create_folder",
+                    "copy_item",
+                    "move_item",
+                    "rename_item",
+                    "organize_folder",
+                    "open_file",
+                    "delete_item",
                 }
 
                 async def _run_fc(fc: Any) -> dict[str, Any]:

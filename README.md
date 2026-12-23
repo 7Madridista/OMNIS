@@ -19,6 +19,12 @@
   - `scroll_screen` / `set_scroll_speed` / `stop_scroll` — smooth 60–100Hz Win32 wheel scrolling with voice-regulated speed (`slow`, `medium`, `fast`).
   - `adjust_volume` — system-wide volume `up`, `down`, `mute`, `unmute`.
   - `set_text_size` — resize OMNIS on-screen reply cards live by voice (`increase`, `decrease`, `reset`, `set`).
+- **Multi-Tab Browser, WhatsApp Web & Email Drafting (`browser.py`):**
+  - `list_browser_tabs` / `switch_browser_tab` / `close_browser_tab` / `web_search` (supports Chrome DevTools Protocol + automatic `Ctrl+Shift+A` tab-search fallback).
+  - `whatsapp_draft_message` & `whatsapp_send_confirmed` — switches to WhatsApp Web, finds the contact, types the message without sending, and pauses for explicit confirmation.
+  - `draft_email` — opens a pre-filled `mailto:` draft for review without auto-sending.
+- **Direct OS-Level File Mastery (`file_ops.py`):**
+  - `list_dir`, `create_folder`, `copy_item`, `move_item`, `rename_item`, `search_files`, `organize_folder` (smart batch-categorization), `open_file`, and `delete_item` (requires explicit `confirm=True` guardrail).
 - **Privacy Shield & Human-First Safety:**
   - Auto-withholds screen frames whenever sensitive window titles are focused (e.g., `password`, `bitwarden`, `incognito`, `bank`, `checkout`, `.env`), plus a one-click `👁` / `🔒` **Privacy Shield** button on the pill.
   - Screen frames and mic audio are streamed strictly in memory and never saved to disk.
@@ -38,13 +44,16 @@ OMNIS/
 │   ├── screen.py        # Adaptive JPEG screen capture (mss) + in-memory 0-1000 grid
 │   ├── audio.py         # 16kHz mono PCM mic capture (20ms chunks, zero speaker output)
 │   ├── executor.py      # Custom cursor, smooth scrolling, Win32 window/app/volume tools
+│   ├── browser.py       # Multi-tab browser control, WhatsApp Web & email drafting
+│   ├── file_ops.py      # Direct OS file operations & batch folder organizer
 │   ├── overlay.py       # Transparent click-through PySide6 overlay & dismissible cards
 │   ├── tools.py         # Gemini Live FunctionDeclarations & async ToolDispatcher
 │   ├── privacy.py       # Sensitive window & manual Privacy Shield guard
 │   ├── latency.py       # End-to-end reaction latency tracker
 │   └── config.py        # .env loader & dynamic English/Hinglish system instructions
 ├── tests/
-│   └── test_phase1.py   # Unit test suite (pytest)
+│   ├── test_phase1.py   # Phase 1 unit tests (pytest)
+│   └── test_phase2.py   # Phase 2 unit tests (file_ops, browser, WhatsApp, email)
 ├── Launch OMNIS.bat     # One-click silent desktop launcher (pythonw.exe)
 ├── .env.example         # Environment variable template
 ├── requirements.txt     # Python dependencies
