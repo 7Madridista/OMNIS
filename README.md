@@ -1,0 +1,108 @@
+# OMNIS — Full-Control Silent Desktop AI Co-Pilot
+
+**OMNIS** is a real-time, voice-and-text desktop AI co-pilot for Windows inspired by OpenAI Skydive. It streams your screen continuously over a persistent **Gemini Live API** WebSocket, understands **English** and **Hinglish (mixed Hindi + English)** voice commands, and operates your computer through a **custom 60 FPS on-screen cursor** and **silent visual reply cards**—never talking over speakers.
+
+---
+
+## Key Features
+
+- **100% Silent Visual-First Output:** Connects to `gemini-live-1` (`v1alpha` `BidiGenerateContent`) with `response_modalities=["AUDIO"]`, discards incoming PCM audio locally, and communicates exclusively via crisp, click-through floating text cards (`show_message`), highlights, and arrows (`output_audio_transcription` shown as a subtle backup caption).
+- **Hinglish & English Voice + Live Toggle:** Understands mixed Hinglish (*"OMNIS YouTube kholo"*, *"awaz kam karo"*, *"thoda niche scroll karo"*) and English automatically. Switch reply language on the fly between **EN** (English) and **HI** (Romanized Hinglish).
+- **Wake-Word Gate + 5s Follow-Up Window:** Ignores background speech until you say **"OMNIS"**, then stays awake for **5 seconds** after each completed task so you can chain follow-up commands without repeating the wake word.
+- **Custom 60 FPS OMNIS Cursor:** Glides smoothly with cubic ease-out and click ripples on a transparent click-through overlay, posting clicks/drags directly to the target window without moving your inbuilt Windows cursor.
+- **2-Stage Precision Visual Grounding:** Uses `gemini-3.5-flash-lite` (`thinking_level="MINIMAL"`) alongside an in-memory `0–1000` coordinate grid to pinpoint exact UI element centers before clicking.
+- **Smart Fast-Path Tools:**
+  - `open_url(url)` — opens websites once with a 10s duplicate guard.
+  - `open_app(app_name)` — launches apps via direct command or Windows Start Search (avoids guessing desktop icons unless asked).
+  - `open_path(path)` — navigates File Explorer directly to drives/folders (`Alt+D`).
+  - `window_control(action)` — Win32 `maximize`, `minimize`, `restore`, `close` with `IsIconic`/`IsZoomed` verification.
+  - `scroll_screen` / `set_scroll_speed` / `stop_scroll` — smooth 60–100Hz Win32 wheel scrolling with voice-regulated speed (`slow`, `medium`, `fast`).
+  - `adjust_volume` — system-wide volume `up`, `down`, `mute`, `unmute`.
+  - `set_text_size` — resize OMNIS on-screen reply cards live by voice (`increase`, `decrease`, `reset`, `set`).
+- **Privacy Shield & Human-First Safety:**
+  - Auto-withholds screen frames whenever sensitive window titles are focused (e.g., `password`, `bitwarden`, `incognito`, `bank`, `checkout`, `.env`), plus a one-click `👁` / `🔒` **Privacy Shield** button on the pill.
+  - Screen frames and mic audio are streamed strictly in memory and never saved to disk.
+  - `pyautogui.FAILSAFE = True`, **double-`Esc`**, `Ctrl + Space`, physical mouse/key takeover pause, Desktop `Alt+F4` protection, and **Stop / Start** + **Quit (`×`)** pill controls.
+
+---
+
+## Project Structure
+
+```text
+OMNIS/
+├── omnis/
+│   ├── __init__.py
+│   ├── main.py          # Qt overlay, draggable floating pill, and asyncio loop
+│   ├── live_client.py   # Persistent Gemini Live WebSocket, wake-word gate, & turn guards
+│   ├── grounding.py     # gemini-3.5-flash-lite precision UI coordinate grounder
+│   ├── screen.py        # Adaptive JPEG screen capture (mss) + in-memory 0-1000 grid
+│   ├── audio.py         # 16kHz mono PCM mic capture (20ms chunks, zero speaker output)
+│   ├── executor.py      # Custom cursor, smooth scrolling, Win32 window/app/volume tools
+│   ├── overlay.py       # Transparent click-through PySide6 overlay & dismissible cards
+│   ├── tools.py         # Gemini Live FunctionDeclarations & async ToolDispatcher
+│   ├── privacy.py       # Sensitive window & manual Privacy Shield guard
+│   ├── latency.py       # End-to-end reaction latency tracker
+│   └── config.py        # .env loader & dynamic English/Hinglish system instructions
+├── tests/
+│   └── test_phase1.py   # Unit test suite (pytest)
+├── Launch OMNIS.bat     # One-click silent desktop launcher (pythonw.exe)
+├── .env.example         # Environment variable template
+├── requirements.txt     # Python dependencies
+└── omnis_project_specification.md
+```
+
+---
+
+## Quick Start (Windows)
+
+### 1. Create Virtual Environment & Install Dependencies
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+### 2. Configure Environment
+Copy `.env.example` to `.env` and add your Google AI Studio API key:
+```powershell
+Copy-Item .env.example .env
+```
+Edit `.env`:
+```env
+GEMINI_API_KEY=your_google_ai_studio_api_key_here
+LIVE_MODEL=gemini-live-1
+FALLBACK_MODEL=gemini-4-live
+RESPONSE_LANGUAGE=english
+TYPING_LANGUAGE=auto
+SPEED_MODE=lightning
+WAKE_WORD_ENABLED=true
+```
+
+### 3. Launch OMNIS
+- **One-click:** Double-click `Launch OMNIS.bat`
+- **Or via terminal:**
+  ```powershell
+  .\.venv\Scripts\pythonw.exe -m omnis.main
+  ```
+
+---
+
+## Controls & Shortcuts
+
+| Control / Shortcut | Action |
+| :--- | :--- |
+| **Text box + `Enter`** | Send a typed command mid-session (bypasses wake word) |
+| **Mic button / `Ctrl + D`** | Mute / unmute microphone |
+| **`👁` / `🔒` button** | Toggle manual Privacy Shield (hides screen from AI) |
+| **`EN` / `HI` button** | Switch on-screen reply language (English / Romanized Hinglish) |
+| **`Stop` / `Start` button** | Pause or resume OMNIS & clear annotations |
+| **`×` button** | Cleanly close and exit OMNIS |
+| **Double-tap `Esc`** | Emergency stop & clear overlay |
+| **`Ctrl + Space`** | Global toggle stop / resume |
+
+---
+
+## Running Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
