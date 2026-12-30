@@ -32,6 +32,13 @@
   - `draft_email` — opens a pre-filled `mailto:` draft for review without auto-sending.
 - **Direct OS-Level File Mastery (`file_ops.py`):**
   - `list_dir`, `create_folder`, `copy_item`, `move_item`, `rename_item`, `search_files`, `organize_folder` (smart batch-categorization), `open_file`, and `delete_item` (requires explicit `confirm=True` guardrail).
+- **Dual-Brain Reasoning Planner (`planner.py`):**
+  - `plan_and_execute(goal)` delegates complex/multi-step tasks to **`gemini-3.5-flash-lite`** (with `gemini-4-hydrogen` fallback), breaks them into ordered tool steps with live on-screen progress cards, and pauses safely at confirmation gates.
+- **Built-In Countdown Timers (`timers.py`):**
+  - `set_timer`, `list_timers`, and `cancel_timer` run non-blocking background timers with visual overlay alerts and Windows tray balloon notifications.
+- **Canvas Drawing Engine (`drawing.py`):**
+  - `draw_shape` draws smoothly in MS Paint, JS Paint, Excalidraw, or any canvas app using real mouse drags—supports presets (`smiley`, `house`, `sun`, `star`, `heart`, `stick_figure`), shapes (`circle`, `ellipse`, `rectangle`, `triangle`, `line`), and custom freehand `polyline` points.
+- **Runtime Logging:** Logs tool calls, timings, and errors to `omnis.log` (gitignored, no screen frames or audio).
 - **Privacy Shield & Human-First Safety:**
   - Auto-withholds screen frames whenever sensitive window titles are focused (e.g., `password`, `bitwarden`, `incognito`, `bank`, `checkout`, `.env`), plus a one-click `👁` / `🔒` **Privacy Shield** button on the pill.
   - Screen frames and mic audio are streamed strictly in memory and never saved to disk.
@@ -53,6 +60,9 @@ OMNIS/
 │   ├── executor.py      # Custom cursor, smooth scrolling, Win32 window/app/volume tools
 │   ├── browser.py       # Multi-tab browser control, WhatsApp Web & email drafting
 │   ├── file_ops.py      # Direct OS file operations & batch folder organizer
+│   ├── planner.py       # Dual-Brain TaskPlanner (gemini-3.5-flash-lite / gemini-4-hydrogen)
+│   ├── timers.py        # Background countdown timers with visual & tray alerts
+│   ├── drawing.py       # Smooth canvas drawing engine (MS Paint, JS Paint, etc.)
 │   ├── overlay.py       # Transparent click-through PySide6 overlay & dismissible cards
 │   ├── tools.py         # Gemini Live FunctionDeclarations & async ToolDispatcher
 │   ├── privacy.py       # Sensitive window & manual Privacy Shield guard
@@ -62,7 +72,9 @@ OMNIS/
 ├── tests/
 │   ├── test_phase1.py   # Phase 1 unit tests (pytest)
 │   ├── test_phase2.py   # Phase 2 unit tests (file_ops, browser, WhatsApp, email)
-│   └── test_phase4.py   # Phase 4 tests (latency stats, grid cache, workflows, helpers)
+│   ├── test_phase4.py   # Phase 4 tests (latency stats, grid cache, workflows, helpers)
+│   ├── test_drawing.py  # Canvas drawing engine tests
+│   └── test_planner_and_timers.py  # TaskPlanner & TimerManager tests
 ├── Launch OMNIS.bat     # One-click silent desktop launcher (pythonw.exe)
 ├── LICENSE              # MIT License
 ├── .env.example         # Environment variable template
