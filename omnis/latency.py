@@ -53,3 +53,16 @@ class LatencyTracker:
     def last_ms(self) -> float | None:
         """Return the most recent measured latency in milliseconds."""
         return self.samples[-1].elapsed_ms if self.samples else None
+
+    def summary(self) -> dict[str, float | int]:
+        """Return aggregate latency statistics (count, min_ms, avg_ms, max_ms, last_ms)."""
+        if not self.samples:
+            return {"count": 0, "min_ms": 0.0, "avg_ms": 0.0, "max_ms": 0.0, "last_ms": 0.0}
+        values = [s.elapsed_ms for s in self.samples]
+        return {
+            "count": len(values),
+            "min_ms": round(min(values), 2),
+            "avg_ms": round(sum(values) / len(values), 2),
+            "max_ms": round(max(values), 2),
+            "last_ms": round(values[-1], 2),
+        }

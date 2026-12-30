@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any
+import time
+from typing import Any, Callable
 
+import numpy as np
 import sounddevice as sd
 
 logger = logging.getLogger("omnis.audio")
@@ -19,9 +21,16 @@ BLOCKSIZE = 320  # 20ms ultra-low-latency chunks at 16kHz
 class MicStream:
     """Captures 16kHz mono PCM audio from the microphone without opening any output device."""
 
-    def __init__(self, loop: asyncio.AbstractEventLoop, queue: asyncio.Queue[bytes]) -> None:
+    def __init__(
+        self,
+        loop: asyncio.AbstractEventLoop,
+        queue: asyncio.Queue[bytes],
+        on_level: Callable[[float], None] | None = None,
+    ) -> None:
         self._loop = loop
         self._queue = queue
+        self._on_level = on_level
+        self._last_level_emit: float = 0.0
         self._stream: sd.RawInputStream | None = None
         self.muted: bool = False
 
@@ -31,6 +40,15 @@ class MicStream:
         if self.muted:
             return
         chunk = bytes(indata)
+        if self._on_level is not None:
+            now = time.monotonic()
+            if now - self._last_level_emit >= 0.06:
+                self._last_level_emit = now
+                samples = np.frombuffer(chunk, dtype=np.int16)
+                if samples.size > 0:
+                    rms = float(np.sqrt(np.mean(samples.astype(np.float32) ** 2)))
+                    level = min(1.0, rms / 4000.0)
+                    self._on_level(level)
         if not self._loop.is_closed():
             self._loop.call_soon_threadsafe(self._enqueue_nowait, chunk)
 

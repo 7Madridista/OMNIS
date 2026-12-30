@@ -106,6 +106,15 @@ def test_draft_email_and_web_search(monkeypatch: pytest.MonkeyPatch) -> None:
     assert search_res["ok"] is True
     assert "latest+gemini+api" in str(search_res["url"])
 
+    monkeypatch.setattr(browser, "_focus_browser_window", lambda: True)
+    monkeypatch.setattr("omnis.browser.pyautogui.hotkey", MagicMock())
+    monkeypatch.setattr("omnis.browser.pyautogui.write", MagicMock())
+    monkeypatch.setattr("omnis.browser.pyautogui.press", MagicMock())
+    monkeypatch.setattr("omnis.browser.time.sleep", lambda _: None)
+    yt_res = browser.youtube_search("tmkoc")
+    assert yt_res["ok"] is True and yt_res["method"] == "current_tab"
+    assert "youtube.com/results?search_query=tmkoc" in str(yt_res["url"])
+
 
 @pytest.mark.asyncio
 async def test_phase2_tool_dispatcher_routing(tmp_path: Path) -> None:

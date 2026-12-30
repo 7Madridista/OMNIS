@@ -87,12 +87,27 @@ class BrowserController:
         pyautogui.press("enter")
         return {"ok": True, "query": query, "method": "tab_search"}
 
-    def close_browser_tab(self) -> dict[str, object]:
-        """Close the active browser tab using Ctrl+W."""
+    def close_browser_tab(self, query: str | None = None) -> dict[str, object]:
+        """Close the matching (or currently active) browser tab reliably."""
         self.executor._ensure_not_paused()
-        self._focus_browser_window()
+        q = (query or "").strip().lower()
+        if q:
+            tabs = self._cdp_get("/json")
+            if isinstance(tabs, list):
+                for t in tabs:
+                    if t.get("type") == "page" and (
+                        q in str(t.get("title", "")).lower() or q in str(t.get("url", "")).lower()
+                    ):
+                        self._cdp_get(f"/json/close/{t.get('id')}")
+                        return {"ok": True, "action": "closed_tab", "closed": t.get("title", ""), "method": "cdp"}
+            self.switch_browser_tab(q)
+            time.sleep(0.2)
+
+        if not self._focus_browser_window():
+            return {"ok": False, "error": "No open browser window found."}
+        time.sleep(0.18)
         pyautogui.hotkey("ctrl", "w")
-        return {"ok": True, "action": "closed_tab"}
+        return {"ok": True, "action": "closed_tab", "query": query or "active"}
 
     def web_search(self, query: str) -> dict[str, object]:
         """Open a new browser tab and search Google for `query`."""
@@ -100,6 +115,22 @@ class BrowserController:
         if not clean:
             return {"ok": False, "error": "Empty search query"}
         url = f"https://www.google.com/search?q={urllib.parse.quote_plus(clean)}"
+        return self.executor.open_url(url)
+
+    def youtube_search(self, query: str) -> dict[str, object]:
+        """Search YouTube directly in the active browser tab via URL (avoids clicking/Ctrl+A issues)."""
+        self.executor._ensure_not_paused()
+        clean = query.strip()
+        if not clean:
+            return {"ok": False, "error": "Empty search query"}
+        url = f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(clean)}"
+        if self._focus_browser_window():
+            time.sleep(0.15)
+            pyautogui.hotkey("ctrl", "l")
+            time.sleep(0.1)
+            pyautogui.write(url, interval=0.0)
+            pyautogui.press("enter")
+            return {"ok": True, "query": clean, "url": url, "method": "current_tab"}
         return self.executor.open_url(url)
 
     def whatsapp_draft_message(self, contact: str, message: str) -> dict[str, object]:

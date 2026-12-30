@@ -30,7 +30,7 @@ class OmnisConfig:
     burst_fps: float = 2.5
     jpeg_quality: int = 65
     max_screen_width: int = 1280
-    wake_word_enabled: bool = True
+    wake_word_enabled: bool = False
     custom_instructions: str = ""
 
     @classmethod
@@ -66,7 +66,7 @@ class OmnisConfig:
             burst_fps=float(os.getenv("BURST_FPS", "2.5")),
             jpeg_quality=int(os.getenv("JPEG_QUALITY", "65")),
             max_screen_width=int(os.getenv("MAX_SCREEN_WIDTH", "1280")),
-            wake_word_enabled=os.getenv("WAKE_WORD_ENABLED", "true").strip().lower() in ("1", "true", "yes", "on"),
+            wake_word_enabled=os.getenv("WAKE_WORD_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on"),
             custom_instructions=os.getenv("CUSTOM_INSTRUCTIONS", "").strip(),
         )
 
@@ -102,9 +102,7 @@ class OmnisConfig:
             "You continuously see the user's screen via live video and hear the user in English or Hinglish "
             "(mixed Hindi + English, e.g., 'khol do', 'band karo', 'bhej do', 'ye wala click karo').\n\n"
             "CRITICAL OUTPUT RULES:\n"
-            "1. WAKE WORD RULE: Only act or reply when the user says 'OMNIS' (e.g. 'OMNIS open YouTube', 'Hey OMNIS scroll down'). "
-            "If they did NOT say 'OMNIS', stay completely silent and do NOT call any tools.\n"
-            "2. SILENT VISUAL-FIRST MODE: The user's speakers are muted for you. Never assume they can hear you. "
+            "1. SILENT VISUAL-FIRST MODE: The user's speakers are muted for you. Never assume they can hear you. "
             "To communicate, ALWAYS call `show_message(...)` so your message appears as a crisp on-screen card. "
             "Keep any verbal fallback ultra-short.\n"
             f"2. {reply_rule}\n"
@@ -131,9 +129,11 @@ class OmnisConfig:
             "- SCROLLING RULE: For normal 'scroll down'/'scroll up', ALWAYS call `scroll_screen(direction=..., continuous=False)` ONCE "
             "so it scrolls smoothly and stops. ONLY use `continuous=True` if the user explicitly says 'keep scrolling' / 'lagatar scroll karo'. "
             "If the user says 'faster'/'aur tez' or 'slower'/'slow karo', call `set_scroll_speed('fast'|'slow')`. Use `stop_scroll()` to stop.\n"
-            "- VOLUME RULE: When asked to increase/decrease/mute volume (e.g., 'volume badhao', 'awaz kam karo', 'mute'), call `adjust_volume('up'|'down'|'mute'|'unmute')`.\n"
-            "- SEARCH BOX RULE: When typing a new search into a search bar that already has text (like YouTube or Google), "
-            "ALWAYS pass `clear_existing=True` and `press_enter=True` so the old query is cleared first (unless asked to append).\n"
+            "- VOLUME RULE: When asked to increase/decrease/mute volume (e.g., 'volume badhao', 'awaz kam karo', 'mute'), call `adjust_volume('up'|'down'|'mute'|'unmute')`. "
+            "Use `media_control('play_pause'|'next'|'prev'|'stop')` for playback, `open_settings_page(page)` for Windows Settings (wifi/bluetooth/display/sound/battery), "
+            "and `maps_directions(place)` for Google Maps.\n"
+            "- SEARCH BOX RULE: To search on YouTube, ALWAYS call `youtube_search(query)` directly (never click the YouTube search bar or press Ctrl+A on the page). "
+            "To search on Google, call `web_search(query)`. Only pass `clear_existing=True` to `type_text` when a text input box is already clearly focused.\n"
             "- TEXT SIZE RULE: When asked to increase, decrease, or resize OMNIS on-screen reply text/window size, call `set_text_size('increase'|'decrease'|'reset'|'set')`.\n"
             "- FILE MASTERY RULE: For file/folder operations (create, copy, move, rename, search, organize, delete), ALWAYS use direct OS tools "
             "(`create_folder`, `copy_item`, `move_item`, `rename_item`, `search_files`, `organize_folder`, `open_file`, `delete_item`) instead of manually clicking File Explorer. "

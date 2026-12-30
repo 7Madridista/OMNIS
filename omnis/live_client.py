@@ -294,8 +294,8 @@ class OmnisLiveClient:
 
             if getattr(content, "turn_complete", False):
                 if self._wake_armed:
-                    # Keep OMNIS awake for 5s after finishing a task so follow-up commands don't need "OMNIS" again
-                    self._wake_window_until = max(self._wake_window_until, time.monotonic() + 5.0)
+                    # Keep OMNIS awake for 10s after finishing a task so follow-up commands don't need "OMNIS" again
+                    self._wake_window_until = max(self._wake_window_until, time.monotonic() + 10.0)
                 self._wake_armed = False
                 if self.on_turn_complete:
                     self.on_turn_complete()
@@ -336,8 +336,12 @@ class OmnisLiveClient:
                     "window_control",
                     "focus_window",
                     "adjust_volume",
+                    "media_control",
+                    "open_settings_page",
+                    "maps_directions",
                     "close_browser_tab",
                     "web_search",
+                    "youtube_search",
                     "whatsapp_draft_message",
                     "whatsapp_send_confirmed",
                     "draft_email",
@@ -388,8 +392,8 @@ class OmnisLiveClient:
                     for fc, result in zip(fcs, results)
                 ]
                 await session.send_tool_response(function_responses=fn_responses)
-                # Refresh 5-second follow-up window after completing a task
-                self._wake_window_until = time.monotonic() + 5.0
+                # Refresh 10-second follow-up window after completing a task
+                self._wake_window_until = time.monotonic() + 10.0
             finally:
                 self.is_acting = False
                 self._emit_status("Listening")

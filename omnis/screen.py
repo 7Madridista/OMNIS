@@ -42,6 +42,7 @@ class AdaptiveScreenCapturer:
         self._last_privacy_blocked: bool = False
         self._burst_until: float = 0.0
         self._prev_thumb: np.ndarray | None = None
+        self._grid_cache: dict[tuple[int, int], Image.Image] = {}
         self._tls = threading.local()
 
     def trigger_burst(self, duration_sec: float = 2.0) -> None:
@@ -85,10 +86,11 @@ class AdaptiveScreenCapturer:
         img.save(buf, format="JPEG", quality=self.jpeg_quality, optimize=False)
         return buf.getvalue(), motion
 
-    @staticmethod
-    def _overlay_coord_grid(img: Image.Image) -> None:
-        """Draw subtle 0-1000 reference grid & edge labels on the outgoing frame for accurate clicking."""
-        w, h = img.size
+    def _get_grid_overlay(self, w: int, h: int) -> Image.Image:
+        """Cache the RGBA 0-1000 coordinate grid per resolution to avoid redrawing every frame."""
+        cached = self._grid_cache.get((w, h))
+        if cached is not None:
+            return cached
         overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
         draw = ImageDraw.Draw(overlay)
         line_color = (56, 189, 248, 45)
@@ -105,6 +107,13 @@ class AdaptiveScreenCapturer:
             draw.rectangle([2, py + 2, 28, py + 15], fill=badge_bg)
             draw.text((4, py + 3), str(v), fill=text_color)
 
+        self._grid_cache[(w, h)] = overlay
+        return overlay
+
+    def _overlay_coord_grid(self, img: Image.Image) -> None:
+        """Composite the cached subtle 0-1000 reference grid onto the outgoing frame."""
+        w, h = img.size
+        overlay = self._get_grid_overlay(w, h)
         composited = Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
         img.paste(composited)
 

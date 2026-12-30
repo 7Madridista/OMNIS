@@ -811,8 +811,25 @@ class ActionExecutor:
         if not matched_hwnd:
             return {"ok": False, "error": f"No open window matching '{title_query}'"}
         hwnd, full_title = matched_hwnd[0]
-        user32.ShowWindow(hwnd, 9)  # SW_RESTORE if minimized
-        user32.SetForegroundWindow(hwnd)
+        if user32.IsIconic(hwnd):
+            user32.ShowWindow(hwnd, 9)  # SW_RESTORE only if minimized
+        fg_hwnd = user32.GetForegroundWindow()
+        if fg_hwnd and fg_hwnd != hwnd:
+            fg_tid = user32.GetWindowThreadProcessId(fg_hwnd, None)
+            target_tid = user32.GetWindowThreadProcessId(hwnd, None)
+            cur_tid = ctypes.windll.kernel32.GetCurrentThreadId()
+            attached_fg = bool(fg_tid and fg_tid != cur_tid and user32.AttachThreadInput(cur_tid, fg_tid, True))
+            attached_tg = bool(target_tid and target_tid != cur_tid and user32.AttachThreadInput(cur_tid, target_tid, True))
+            try:
+                user32.BringWindowToTop(hwnd)
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                if attached_fg:
+                    user32.AttachThreadInput(cur_tid, fg_tid, False)
+                if attached_tg:
+                    user32.AttachThreadInput(cur_tid, target_tid, False)
+        else:
+            user32.SetForegroundWindow(hwnd)
         return {"ok": True, "focused": full_title}
 
     def adjust_volume(self, action: str, steps: int = 5) -> dict[str, object]:
@@ -836,6 +853,60 @@ class ActionExecutor:
                 user32.keybd_event(vk, 0, 0, 0)
                 user32.keybd_event(vk, 0, keyeventf_keyup, 0)
         return {"ok": True, "action": act, "steps": count}
+
+    def media_control(self, action: str) -> dict[str, object]:
+        """Control system media playback ('play_pause', 'next', 'prev', 'stop')."""
+        self._ensure_not_paused()
+        act = action.strip().lower()
+        vk_map = {"play_pause": 0xB3, "next": 0xB0, "prev": 0xB1, "stop": 0xB2}
+        if act not in vk_map:
+            return {"ok": False, "error": f"Unsupported media action: {action}"}
+        if sys.platform != "win32":
+            return {"ok": False, "error": "media_control is only supported on Windows"}
+        user32 = ctypes.windll.user32
+        vk = vk_map[act]
+        with self._lock:
+            self._mark_acting(0.25)
+            user32.keybd_event(vk, 0, 0, 0)
+            user32.keybd_event(vk, 0, 0x0002, 0)
+        return {"ok": True, "action": act}
+
+    def open_settings_page(self, page: str) -> dict[str, object]:
+        """Open a specific Windows Settings page directly via ms-settings URI."""
+        self._ensure_not_paused()
+        key = page.strip().lower()
+        uri_map = {
+            "wifi": "ms-settings:network-wifi",
+            "wi-fi": "ms-settings:network-wifi",
+            "bluetooth": "ms-settings:bluetooth",
+            "display": "ms-settings:display",
+            "sound": "ms-settings:sound",
+            "battery": "ms-settings:batterysaver",
+            "apps": "ms-settings:appsfeatures",
+            "update": "ms-settings:windowsupdate",
+            "windows update": "ms-settings:windowsupdate",
+            "network": "ms-settings:network-status",
+            "privacy": "ms-settings:privacy",
+            "personalization": "ms-settings:personalization",
+            "home": "ms-settings:",
+        }
+        uri = uri_map.get(key, f"ms-settings:{key}")
+        if self._is_duplicate_action(("settings", uri), cooldown_sec=4.0):
+            return {"ok": True, "already_opened": True, "uri": uri}
+        if sys.platform == "win32":
+            os.startfile(uri)  # type: ignore[attr-defined]
+            return {"ok": True, "page": key, "uri": uri}
+        return {"ok": False, "error": "open_settings_page is only supported on Windows"}
+
+    def maps_directions(self, place: str) -> dict[str, object]:
+        """Open Google Maps search/directions for a place in a new browser tab."""
+        import urllib.parse
+
+        clean = place.strip()
+        if not clean:
+            return {"ok": False, "error": "Empty place"}
+        url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote_plus(clean)}"
+        return self.open_url(url)
 
     def press_hotkey(self, keys: list[str]) -> dict[str, object]:
         self._ensure_not_paused()

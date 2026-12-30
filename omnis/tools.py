@@ -304,6 +304,35 @@ def get_live_tools() -> list[types.Tool]:
             ),
         ),
         types.FunctionDeclaration(
+            name="media_control",
+            description="Control system media playback ('play_pause', 'next', 'prev', 'stop').",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "action": types.Schema(type=types.Type.STRING, description="'play_pause', 'next', 'prev', or 'stop'."),
+                },
+                required=["action"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="open_settings_page",
+            description="Open a Windows Settings page directly (e.g. 'wifi', 'bluetooth', 'display', 'sound', 'battery', 'apps', 'update').",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"page": types.Schema(type=types.Type.STRING)},
+                required=["page"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="maps_directions",
+            description="Open Google Maps search/directions for a place or address.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"place": types.Schema(type=types.Type.STRING)},
+                required=["place"],
+            ),
+        ),
+        types.FunctionDeclaration(
             name="set_text_size",
             description="Increase, decrease, reset, or set the font/window size of OMNIS on-screen reply cards.",
             parameters=types.Schema(
@@ -332,12 +361,27 @@ def get_live_tools() -> list[types.Tool]:
         ),
         types.FunctionDeclaration(
             name="close_browser_tab",
-            description="Close the currently active browser tab.",
-            parameters=types.Schema(type=types.Type.OBJECT, properties={}),
+            description="Close the currently active browser tab, or a specific tab matching `query`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"query": types.Schema(type=types.Type.STRING)},
+            ),
         ),
         types.FunctionDeclaration(
             name="web_search",
             description="Open a new browser tab and search Google for `query`.",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"query": types.Schema(type=types.Type.STRING)},
+                required=["query"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="youtube_search",
+            description=(
+                "Search YouTube directly for `query` in the current browser tab (e.g. 'tmkoc'). "
+                "ALWAYS use this instead of clicking the YouTube search bar or pressing Ctrl+A."
+            ),
             parameters=types.Schema(
                 type=types.Type.OBJECT,
                 properties={"query": types.Schema(type=types.Type.STRING)},
@@ -641,6 +685,15 @@ class ToolDispatcher:
                     int(args.get("steps", 5)),
                 )
 
+            if name == "media_control":
+                return await asyncio.to_thread(self.executor.media_control, str(args["action"]))
+
+            if name == "open_settings_page":
+                return await asyncio.to_thread(self.executor.open_settings_page, str(args["page"]))
+
+            if name == "maps_directions":
+                return await asyncio.to_thread(self.executor.maps_directions, str(args["place"]))
+
             if name == "set_text_size":
                 self.overlay_bridge.set_text_size_sig.emit(
                     str(args["action"]),
@@ -654,9 +707,11 @@ class ToolDispatcher:
             if name == "switch_browser_tab":
                 return await asyncio.to_thread(self.browser.switch_browser_tab, str(args["query"]))
             if name == "close_browser_tab":
-                return await asyncio.to_thread(self.browser.close_browser_tab)
+                return await asyncio.to_thread(self.browser.close_browser_tab, args.get("query"))
             if name == "web_search":
                 return await asyncio.to_thread(self.browser.web_search, str(args["query"]))
+            if name == "youtube_search":
+                return await asyncio.to_thread(self.browser.youtube_search, str(args["query"]))
             if name == "whatsapp_draft_message":
                 return await asyncio.to_thread(
                     self.browser.whatsapp_draft_message,
