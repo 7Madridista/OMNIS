@@ -91,8 +91,8 @@ class OmnisLiveClient:
                 automatic_activity_detection=types.AutomaticActivityDetection(
                     start_of_speech_sensitivity=types.StartSensitivity.START_SENSITIVITY_HIGH,
                     end_of_speech_sensitivity=types.EndSensitivity.END_SENSITIVITY_HIGH,
-                    prefix_padding_ms=40,
-                    silence_duration_ms=250,
+                    prefix_padding_ms=20,
+                    silence_duration_ms=180,
                 )
             )
         return types.LiveConnectConfig(**kwargs)
@@ -352,10 +352,14 @@ class OmnisLiveClient:
                     "organize_folder",
                     "open_file",
                     "delete_item",
+                    "set_timer",
+                    "plan_and_execute",
+                    "draw_shape",
                 }
 
                 async def _run_fc(fc: Any) -> dict[str, Any]:
                     args = dict(fc.args) if fc.args else {}
+                    logger.info("Tool call: %s(%s)", fc.name, args)
                     if fc.name in single_shot_tools:
                         dedup_key = f"{fc.name}:{sorted(args.items())}"
                         if self._last_action_cmd_seq.get(dedup_key) == self._command_seq:

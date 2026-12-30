@@ -1,5 +1,6 @@
 # Secrets & local config
 .env
+omnis.log*
 
 # Python virtual environment & caches
 .venv/

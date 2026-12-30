@@ -40,13 +40,19 @@ from omnis.grounding import VisualGrounder
 from omnis.latency import LatencyTracker
 from omnis.live_client import OmnisLiveClient
 from omnis.overlay import TransparentOverlay
+from omnis.planner import TaskPlanner
 from omnis.privacy import PrivacyGuard
 from omnis.screen import AdaptiveScreenCapturer
+from omnis.timers import TimerManager
 from omnis.tools import ToolDispatcher
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    handlers=[
+        logging.StreamHandler(),
+        logging.FileHandler("omnis.log", encoding="utf-8"),
+    ],
 )
 logger = logging.getLogger("omnis.main")
 
@@ -752,13 +758,37 @@ def main() -> int:
         queue=audio_queue,
         on_level=lambda lvl: hud_ref[0].bridge.mic_level_sig.emit(lvl) if hud_ref else None,
     )
+    tray_ref: list[QSystemTrayIcon] = []
+
+    def on_timer_fire(label: str, total_secs: float) -> None:
+        overlay.bridge.show_message_sig.emit(
+            f"⏰ Time's up: {label}!", None, None, 20.0, "#1D4ED8", "#FFFFFF"
+        )
+        if tray_ref:
+            tray_ref[0].showMessage("OMNIS Timer", f"{label} is done!", QSystemTrayIcon.MessageIcon.Information, 8000)
+
+    timers = TimerManager(on_fire=on_timer_fire)
     grounder = VisualGrounder(api_key=config.gemini_api_key, screen=screen) if config.gemini_api_key else None
+    dispatcher_ref: list[ToolDispatcher] = []
+    planner = (
+        TaskPlanner(
+            api_key=config.gemini_api_key,
+            execute_step=lambda name, args: dispatcher_ref[0].execute(name, args),
+            on_progress=lambda msg: overlay.bridge.show_message_sig.emit(msg, None, None, 4.0, "#0F172A", "#38BDF8"),
+            is_paused=lambda: executor.paused,
+        )
+        if config.gemini_api_key
+        else None
+    )
     dispatcher = ToolDispatcher(
         executor=executor,
         overlay_bridge=overlay.bridge,
         latency=latency,
         grounder=grounder,
+        timers=timers,
+        planner=planner,
     )
+    dispatcher_ref.append(dispatcher)
 
     def handle_input_tx(text: str) -> None:
         executor.paused = False
@@ -858,6 +888,7 @@ def main() -> int:
             else None
         )
         tray.show()
+        tray_ref.append(tray)
 
     monitor = HumanInputMonitor(
         executor=executor,
@@ -881,6 +912,7 @@ def main() -> int:
     bg_thread.start()
 
     exit_code = app.exec()
+    timers.cancel_all()
     live_client.stop()
     mic.stop()
     monitor.stop()

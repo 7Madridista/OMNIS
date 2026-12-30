@@ -11,7 +11,7 @@ from typing import Any
 
 import pyautogui
 
-from omnis.executor import ActionExecutor
+from omnis.executor import ActionExecutor, get_active_window_title
 
 
 class BrowserController:
@@ -85,7 +85,13 @@ class BrowserController:
         pyautogui.write(query.strip(), interval=0.0)
         time.sleep(0.2)
         pyautogui.press("enter")
-        return {"ok": True, "query": query, "method": "tab_search"}
+        time.sleep(0.25)
+        active_title = get_active_window_title().lower()
+        if q in active_title:
+            return {"ok": True, "switched_to": active_title, "method": "tab_search"}
+        # Dismiss Tab Search popup if no matching tab existed
+        pyautogui.press("esc")
+        return {"ok": False, "error": f"No open browser tab matching '{query}' found.", "method": "tab_search"}
 
     def close_browser_tab(self, query: str | None = None) -> dict[str, object]:
         """Close the matching (or currently active) browser tab reliably."""
@@ -144,18 +150,28 @@ class BrowserController:
         switched = self.switch_browser_tab("WhatsApp")
         if not switched.get("ok"):
             self.executor.open_url("https://web.whatsapp.com")
-            time.sleep(2.0)
+            deadline = time.monotonic() + 8.0
+            while time.monotonic() < deadline:
+                if "whatsapp" in get_active_window_title().lower():
+                    break
+                time.sleep(0.4)
+            if "whatsapp" not in get_active_window_title().lower():
+                return {
+                    "ok": False,
+                    "error": "Opened WhatsApp Web, but it hasn't finished loading yet. Try drafting again once loaded.",
+                }
 
-        # WhatsApp Web shortcut: Ctrl+Alt+/ focuses the chat search bar
-        time.sleep(0.25)
-        pyautogui.hotkey("ctrl", "alt", "/")
+        # Close any stale popup, then focus WhatsApp Web chat search bar (Ctrl+Alt+/)
+        pyautogui.press("esc")
         time.sleep(0.2)
+        pyautogui.hotkey("ctrl", "alt", "/")
+        time.sleep(0.25)
         pyautogui.hotkey("ctrl", "a")
         pyautogui.press("backspace")
         pyautogui.write(clean_contact, interval=0.0)
-        time.sleep(0.6)
+        time.sleep(0.8)
         pyautogui.press("enter")
-        time.sleep(0.35)
+        time.sleep(0.4)
         pyautogui.write(clean_msg, interval=0.0)
 
         self._pending_whatsapp_draft = {"contact": clean_contact, "message": clean_msg}
@@ -179,7 +195,9 @@ class BrowserController:
                 "requires_confirmation": True,
                 "message": "Confirmation required before sending WhatsApp message.",
             }
-        self.switch_browser_tab("WhatsApp")
+        switched = self.switch_browser_tab("WhatsApp")
+        if not switched.get("ok") and "whatsapp" not in get_active_window_title().lower():
+            return {"ok": False, "error": "WhatsApp Web is not the active tab; send aborted safely."}
         time.sleep(0.15)
         pyautogui.press("enter")
         draft = self._pending_whatsapp_draft

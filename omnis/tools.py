@@ -10,10 +10,13 @@ from google.genai import types
 
 from omnis import file_ops
 from omnis.browser import BrowserController
+from omnis.drawing import CanvasDrawer
 from omnis.executor import ActionExecutor
 from omnis.grounding import VisualGrounder
 from omnis.latency import LatencyTracker
 from omnis.overlay import OverlayBridge
+from omnis.planner import TaskPlanner
+from omnis.timers import TimerManager
 
 logger = logging.getLogger("omnis.tools")
 
@@ -522,6 +525,75 @@ def get_live_tools() -> list[types.Tool]:
                 required=["path", "confirm"],
             ),
         ),
+        # --- Timers & Dual-Brain Reasoning Planner ---
+        types.FunctionDeclaration(
+            name="set_timer",
+            description=(
+                "Start a real background countdown timer (e.g. 'set timer for 10 minutes'). "
+                "Shows a visual alert card and Windows notification when finished. NEVER tell the user to use a built-in app."
+            ),
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "hours": types.Schema(type=types.Type.NUMBER),
+                    "minutes": types.Schema(type=types.Type.NUMBER),
+                    "seconds": types.Schema(type=types.Type.NUMBER),
+                    "label": types.Schema(type=types.Type.STRING),
+                },
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="list_timers",
+            description="List all currently running countdown timers and their remaining time.",
+            parameters=types.Schema(type=types.Type.OBJECT, properties={}),
+        ),
+        types.FunctionDeclaration(
+            name="cancel_timer",
+            description="Cancel a running timer by label (or all timers if label is omitted).",
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={"label": types.Schema(type=types.Type.STRING)},
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="plan_and_execute",
+            description=(
+                "Dual-Brain Reasoning Planner for ANY big or multi-step goal (except simple single clicks, opens, or scrolls). "
+                "Examples: 'open WhatsApp Web and tell my mom I will be late today', 'create a folder on Desktop, move PDFs there, and open it', "
+                "'set a 10 minute timer and open Spotify'. Breaks the goal into steps and executes EVERY step safely."
+            ),
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "goal": types.Schema(type=types.Type.STRING, description="The user's complete goal in natural language."),
+                },
+                required=["goal"],
+            ),
+        ),
+        types.FunctionDeclaration(
+            name="draw_shape",
+            description=(
+                "Draw smoothly inside MS Paint, JS Paint, Excalidraw, or any canvas app using real mouse strokes. "
+                "Supports shapes/presets: 'circle', 'ellipse', 'rectangle', 'triangle', 'star', 'heart', 'line', "
+                "'smiley', 'house', 'sun', 'stick_figure', or 'polyline' (with custom `points`: [[x1,y1],[x2,y2],...])."
+            ),
+            parameters=types.Schema(
+                type=types.Type.OBJECT,
+                properties={
+                    "shape": types.Schema(type=types.Type.STRING),
+                    "x": types.Schema(type=types.Type.NUMBER, description="Center X (0-1000, default 500)."),
+                    "y": types.Schema(type=types.Type.NUMBER, description="Center Y (0-1000, default 540)."),
+                    "width": types.Schema(type=types.Type.NUMBER, description="Normalized width (0-1000, default 200)."),
+                    "height": types.Schema(type=types.Type.NUMBER, description="Normalized height (0-1000, default 260)."),
+                    "points": types.Schema(
+                        type=types.Type.ARRAY,
+                        items=types.Schema(type=types.Type.ARRAY, items=types.Schema(type=types.Type.NUMBER)),
+                        description="Optional custom normalized stroke points [[x,y], ...] for shape='polyline'.",
+                    ),
+                },
+                required=["shape"],
+            ),
+        ),
     ]
     return [types.Tool(function_declarations=decls)]
 
@@ -536,12 +608,17 @@ class ToolDispatcher:
         latency: LatencyTracker,
         grounder: VisualGrounder | None = None,
         browser: BrowserController | None = None,
+        timers: TimerManager | None = None,
+        planner: TaskPlanner | None = None,
     ) -> None:
         self.executor = executor
         self.overlay_bridge = overlay_bridge
         self.latency = latency
         self.grounder = grounder
         self.browser = browser or BrowserController(executor)
+        self.timers = timers or TimerManager()
+        self.planner = planner
+        self.drawer = CanvasDrawer(executor)
 
     async def _resolve_coords(self, args: dict[str, Any]) -> tuple[float, float]:
         x = float(args["x"])
@@ -753,6 +830,40 @@ class ToolDispatcher:
                     file_ops.delete_item,
                     str(args["path"]),
                     bool(args.get("confirm", False)),
+                )
+
+            # Timers
+            if name == "set_timer":
+                return await asyncio.to_thread(
+                    self.timers.set_timer,
+                    float(args.get("minutes", 0.0)),
+                    float(args.get("seconds", 0.0)),
+                    float(args.get("hours", 0.0)),
+                    str(args.get("label", "Timer")),
+                )
+            if name == "list_timers":
+                return await asyncio.to_thread(self.timers.list_timers)
+            if name == "cancel_timer":
+                return await asyncio.to_thread(self.timers.cancel_timer, args.get("label"))
+
+            # Dual-Brain Reasoning Planner
+            if name == "plan_and_execute":
+                if self.planner is None:
+                    return {"ok": False, "error": "Task planner is not configured."}
+                wins = await asyncio.to_thread(self.executor.list_open_windows)
+                ctx = f"Open windows: {wins.get('windows', [])}"
+                return await self.planner.plan_and_execute(str(args["goal"]), context=ctx)
+
+            # Canvas Drawing (MS Paint, JS Paint, etc.)
+            if name == "draw_shape":
+                return await asyncio.to_thread(
+                    self.drawer.draw_shape,
+                    str(args["shape"]),
+                    float(args.get("x", 500.0)),
+                    float(args.get("y", 540.0)),
+                    float(args.get("width", 200.0)),
+                    float(args.get("height", 260.0)),
+                    args.get("points"),
                 )
 
             return {"ok": False, "error": f"Unknown tool: {name}"}
